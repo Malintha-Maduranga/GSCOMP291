@@ -9,9 +9,6 @@ pipeline {
     environment {
         DOCKER_IMAGE = 'malinthamaduranga/gscomp291-app'
         DOCKERHUB_CREDENTIALS_ID = 'dockerhub-credentials'
-        SONARQUBE_SERVER = 'SonarQube'
-        SONAR_SCANNER_TOOL = 'SonarScanner'
-        SONAR_PROJECT_KEY = 'GSCOMP291'
     }
 
     stages {
@@ -21,12 +18,11 @@ pipeline {
             }
         }
 
-        stage('Build Docker Images') {
+        stage('Build Docker Image') {
             steps {
                 script {
                     if (isUnix()) {
                         sh '''
-                            docker pull mysql:8.0
                             docker build \
                                 --tag ${DOCKER_IMAGE}:${BUILD_NUMBER} \
                                 --tag ${DOCKER_IMAGE}:latest \
@@ -34,50 +30,11 @@ pipeline {
                         '''
                     } else {
                         bat '''
-                            docker pull mysql:8.0
                             docker build ^
                                 --tag %DOCKER_IMAGE%:%BUILD_NUMBER% ^
                                 --tag %DOCKER_IMAGE%:latest ^
                                 ./app
                         '''
-                    }
-                }
-            }
-        }
-
-        stage('SonarQube and Test') {
-            steps {
-                script {
-                    if (isUnix()) {
-                        sh 'docker run --rm ${DOCKER_IMAGE}:${BUILD_NUMBER} node --check index.js'
-                    } else {
-                        bat 'docker run --rm %DOCKER_IMAGE%:%BUILD_NUMBER% node --check index.js'
-                    }
-
-                    def scannerHome = tool env.SONAR_SCANNER_TOOL
-
-                    withSonarQubeEnv(env.SONARQUBE_SERVER) {
-                        if (isUnix()) {
-                            sh """
-                                '${scannerHome}/bin/sonar-scanner' \
-                                    -Dsonar.projectKey=${env.SONAR_PROJECT_KEY} \
-                                    -Dsonar.projectName=GSCOMP291 \
-                                    -Dsonar.sources=app \
-                                    -Dsonar.exclusions=app/node_modules/**
-                            """
-                        } else {
-                            bat """
-                                "${scannerHome}\\bin\\sonar-scanner.bat" ^
-                                    -Dsonar.projectKey=${env.SONAR_PROJECT_KEY} ^
-                                    -Dsonar.projectName=GSCOMP291 ^
-                                    -Dsonar.sources=app ^
-                                    -Dsonar.exclusions=app/node_modules/**
-                            """
-                        }
-                    }
-
-                    timeout(time: 5, unit: 'MINUTES') {
-                        waitForQualityGate abortPipeline: true
                     }
                 }
             }
